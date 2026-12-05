@@ -231,9 +231,9 @@ test("physics", function()
 	local hit = { Instance = { CanCollide = true }, Position = vector.new(4, 0, 0) }
 	local shot = { Position = vector.new(), Velocity = vector.new(10, 0, 0) }
 	RaycastParams = { new = function() return {} end }
-	Enum = { RaycastFilterType = { Blacklist = "Blacklist" } }
+	Enum = { RaycastFilterType = { Blacklist = "Blacklist", Include = "Include" } }
 	time = function() return 15 end
-	workspace = { Raycast = function(_, origin, direction, params)
+	workspace = { FindFirstChild = function() end, Raycast = function(_, origin, direction, params)
 		assert(origin == shot.Position and params.FilterType == "Blacklist")
 		near(direction.X, 10)
 		return hit
@@ -252,6 +252,45 @@ test("physics", function()
 	assert(not step.Surface and not shot.Stuck)
 	near(shot.Position.X, 10)
 	near(step.Displacement.X, 10)
+
+	local dome = { CanCollide = false, IsA = function(_, class) return class == "UnionOperation" end }
+	workspace.FindFirstChild = function(_, name) return name == "BubbleDome" and dome or nil end
+	local maskedHit = { Instance = { CanCollide = false }, Position = vector.new(1, 0, 0) }
+	local domeHit = { Instance = dome, Position = vector.new(2, 0, 0) }
+	local domeCasts = 0
+	workspace.Raycast = function(_, origin, displacement, params)
+		if params.FilterType == "Include" then
+			assert(params.FilterDescendantsInstances[1] == dome)
+			domeCasts = domeCasts + 1
+			if origin.X <= 2 and origin.X + displacement.X >= 2 then return domeHit end
+		else
+			return maskedHit
+		end
+	end
+	shot = { LaunchOrigin = vector.new(), Position = vector.new(3, 0, 0), Velocity = vector.new(10, 0, 0) }
+	_, step = physics:SimulateProjectile(shot, 1, vector.new(), 0)
+	assert(shot.Stuck and step.Surface == domeHit and not shot.LaunchOrigin and domeCasts == 1)
+	near(step.Origin.X, 0)
+	near(step.Displacement.X, 2)
+
+	shot = { Position = vector.new(), Velocity = vector.new(10, 0, 0) }
+	_, step = physics:SimulateProjectile(shot, 1, vector.new(), 0)
+	assert(shot.Stuck and step.Surface == domeHit and domeCasts == 2)
+
+	maskedHit.Instance.CanCollide = true
+	shot = { Position = vector.new(), Velocity = vector.new(10, 0, 0) }
+	_, step = physics:SimulateProjectile(shot, 1, vector.new(), 0)
+	assert(shot.Stuck and step.Surface == maskedHit and domeCasts == 4)
+
+	local fartherWall = { Instance = { CanCollide = true }, Position = vector.new(4, 0, 0) }
+	workspace.Raycast = function(_, origin, displacement, params)
+		if params.FilterType ~= "Include" then return fartherWall end
+		if origin.X >= 2 and origin.X + displacement.X <= 2 then return domeHit end
+	end
+	shot = { Position = vector.new(), Velocity = vector.new(10, 0, 0) }
+	_, step = physics:SimulateProjectile(shot, 1, vector.new(), 0)
+	assert(shot.Stuck and step.Surface == domeHit)
+	near(step.Displacement.X, 2)
 end)
 
 test("contacts", function()
@@ -301,13 +340,36 @@ test("contacts", function()
 end)
 
 local function runLiveLoop(mode)
-	local popping = mode ~= nil
+	local estimatedMuzzle = mode == "unmarked"
+	local popping = mode ~= nil and not estimatedMuzzle
 	local function node(fields)
 		fields.WaitForChild = function(self, name) return self[name] end
 		fields.FindFirstChild = fields.WaitForChild
 		return fields
 	end
-	local character = node({ Parent = {}, Head = { Position = vector.new() } })
+	local muzzle = { Position = vector.new(), LookVector = vector.new(1, 0, 0) }
+	local tool = node({
+		Muzzle = { CFrame = muzzle, IsA = function(_, class) return class == "BasePart" end },
+		IsA = function(_, class) return class == "Tool" end,
+	})
+	local toolName = estimatedMuzzle and "Sniper Rifle" or "Handgun"
+	if estimatedMuzzle then
+		tool.Muzzle = nil
+		tool.Handle = {
+			Size = vector.new(4, 1, 1),
+			CFrame = {
+				Position = vector.new(-2, 0, 0),
+				LookVector = muzzle.LookVector,
+				VectorToObjectSpace = function(_, direction) return direction end,
+			},
+			IsA = function(_, class) return class == "BasePart" end,
+		}
+	end
+	tool.Name = toolName
+	local character = node({ Parent = {}, Head = { Position = vector.new(-5, 0, 0) }, [toolName] = tool })
+	function character:FindFirstChildOfClass(class)
+		if class == "Humanoid" then return { Health = 100 } end
+	end
 	local shooter = { UserId = 10, Character = character, CharacterAdded = signal() }
 	local victim = { UserId = 20, Character = node({ Parent = {}, Head = { Position = vector.new() } }), CharacterAdded = signal() }
 	local scores = { [shooter] = { Value = 40, Parent = {} }, [victim] = { Value = 70, Parent = {} } }
@@ -368,7 +430,11 @@ local function runLiveLoop(mode)
 				end,
 			},
 			projectile = {
-				Create = function() return shot end,
+				Create = function(_, position, velocity)
+					near((position - muzzle.Position).Magnitude, 0)
+					near(velocity.X, 40)
+					return shot
+				end,
 				HideSplat = function()
 					hideCount = hideCount + 1
 					if not popping then error("fixture splat cleanup failure") end
@@ -416,6 +482,7 @@ local function runLiveLoop(mode)
 		ReplicatedStorage = node({ Shared = node({
 			constants = { Projectile = { Velocity = 10, Gravity = 0, MaxLifetime = 30 }, Debug = {} },
 			config = { Environment = { IsServer = true } },
+			["bubble-tool"] = dofile("src/shared/bubble-tool.lua"),
 		}) }),
 		ServerScriptService = node({ Server = modules }),
 	}
@@ -433,7 +500,8 @@ local function runLiveLoop(mode)
 	}, { __index = _G })
 	assert(loadfile("src/server/main.server.lua", "t", environment))()
 	start()
-	fire.OnServerEvent:Fire(shooter, character, { Position = vector.new(), Direction = vector.new(1, 0, 0) })
+	fire.OnServerEvent:Fire(shooter, character, { Tool = tool, Direction = popping and vector.new(1, 0, 0) or nil })
+	assert(shot.ShooterCharacter == character)
 	if popping then
 		for i = 1, 2 do
 			loop()
@@ -481,14 +549,16 @@ local function runLiveLoop(mode)
 		return
 	end
 	loop()
-	assert(hitCount == 0 and scores[victim].Value == 70 and warnings == 3) -- two missing spawn roots and the lookup
+	local muzzleWarnings = estimatedMuzzle and 1 or 0
+	assert(hitCount == 0 and scores[victim].Value == 70 and warnings == 3 + muzzleWarnings)
 	loop()
 	assert(scores[victim].Value == 75 and scores[shooter].Value == 40)
 	assert(target.IsDefeated and hitCount == 1 and hideCount == 1 and spawnCount == 1)
-	assert(warnings == 5)
+	assert(warnings == 5 + muzzleWarnings)
 end
 
 test("live-loop", function() runLiveLoop() end)
+test("unmarked-tool-fires", function() runLiveLoop("unmarked") end)
 test("shoot-through", function()
 	runLiveLoop("empty")
 	runLiveLoop("with-bubbles")
@@ -542,7 +612,7 @@ test("pop-renderer", function()
 		if allowMesh then
 			assert(vertices[1].Z < -0.95 and parts[1].Parent == world)
 		end
-		frame:Fire(0.14)
+		frame:Fire(0.085 / 3)
 		if allowMesh then
 			assert(vertices[1].Z > 0 and parts[1].Transparency > 0.5)
 		end
@@ -553,8 +623,8 @@ test("pop-renderer", function()
 				assert(not part.CanCollide and not part.CanQuery and not part.CanTouch)
 			end
 		end
-		assert(visibleDrops == 24)
-		frame:Fire(0.15)
+		assert(visibleDrops == 96)
+		frame:Fire(0.029)
 		assert(not frame.callback and (not allowMesh or mesh.Destroyed))
 		for _, part in ipairs(parts) do assert(not part.Parent) end
 		assert(warnings == (allowMesh and 0 or 1))

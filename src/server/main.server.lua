@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("constants"))
 local Config = require(Shared:WaitForChild("config"))
+local BubbleTool = require(Shared:WaitForChild("bubble-tool"))
 
 -- Load server modules (Phase 2 additions)
 local Server = game:GetService("ServerScriptService"):WaitForChild("Server")
@@ -92,48 +93,49 @@ end
 -- FIRING SYSTEM
 -- ============================================================================
 
-local function HandlePlayerFire(player, character, fireData)
-	print("[Server] HandlePlayerFire from", player.Name, "character:", character and character.Name or "nil")
-	
-	-- Validate player and character
-	if not character or character.Parent == nil then
-		warn("[Server] Fire rejected: invalid character")
+local warnedMissingMuzzle = {}
+
+local function HandlePlayerFire(player, firingCharacter, fireData)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if character ~= firingCharacter or not humanoid or humanoid.Health <= 0 or type(fireData) ~= "table" then
+		warn("[Server] Fire rejected: invalid character or shot data for", player.Name)
 		return
 	end
-	
-	-- Get camera direction (from client)
-	local cameraDirection = fireData.Direction
-	if not cameraDirection or cameraDirection.Magnitude == 0 then
-		cameraDirection = Vector3.new(0, 0, -1) -- Fallback
+
+	local tool = BubbleTool.FindEquipped(character)
+	if not tool or (fireData.Tool ~= nil and fireData.Tool ~= tool) then
+		warn("[Server] Fire rejected: no equipped bubble tool for", player.Name)
+		return
 	end
-	cameraDirection = cameraDirection.Unit
-	
-	-- Get current wind (use Head position for wind sampling)
-	local head = character:FindFirstChild("Head")
-	local windSamplePos = head and head.Position or character:GetPivot().Position
-	local wind = Wind:GetWindAtPosition(windSamplePos, LevelData.Levels[GameState.CurrentLevel])
-	
-	if not head then return end
-	
-	-- Spawn along the camera ray so the shot lines up with the crosshair
-	local origin = fireData.Position
-	if typeof(origin) ~= "Vector3" or (origin - head.Position).Magnitude > 20 then
-		origin = head.Position
+
+	local firePosition, direction, estimated = BubbleTool.GetLaunchPose(tool, character)
+	if not firePosition then
+		warn("[Server] Fire rejected:", tool.Name, "needs a muzzle, barrel, or handle")
+		return
 	end
-	local firePosition = origin + cameraDirection * 3
-	local fireVelocity = cameraDirection * (Constants.Projectile.Velocity * 4) -- Faster shot, flatter arc
-	print("[Server] Spawning projectile at", tostring(firePosition), "dir:", tostring(cameraDirection))
-	
-	-- Create projectile
+	if estimated and not warnedMissingMuzzle[tool.Name] then
+		warn("[Server]", tool.Name, "is using an estimated muzzle; add a Muzzle attachment for precise placement")
+		warnedMissingMuzzle[tool.Name] = true
+	end
+
+	local aimDirection = fireData.Direction
+	if aimDirection ~= nil then
+		-- A camera direction must be a finite unit vector.
+		if typeof(aimDirection) ~= "Vector3" or not (math.abs(aimDirection.Magnitude - 1) < 0.01) then
+			warn("[Server] Fire rejected: invalid aim direction for", player.Name)
+			return
+		end
+		direction = aimDirection.Unit
+	end
+
+	local fireVelocity = direction * (Constants.Projectile.Velocity * 4)
 	local projectileData = Projectile:Create(firePosition, fireVelocity, "small")
-	if character == player.Character then
-		projectileData.ShooterUserId = player.UserId
-	end
+	projectileData.ShooterUserId = player.UserId
+	projectileData.ShooterCharacter = character
 	table.insert(GameState.CurrentProjectiles, projectileData)
-	
-	-- Send fire event to clients for effects
-	RemoteEvents:GetFireEvent():FireAllClients(firePosition, cameraDirection)
-	
+
+	RemoteEvents:GetFireEvent():FireAllClients(firePosition, direction)
 	print("[Server] Projectile fired from", player.Name)
 end
 

@@ -17,6 +17,7 @@ if not dome.Anchored then
 end
 
 local size = dome.Size
+dome.CanQuery = true -- The shell stops gum shots without blocking players.
 dome.Size = BubbleWobble.SizeAtPhase(size, -1)
 
 local tween = TweenService:Create(

@@ -2,7 +2,7 @@ local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local POP_SECONDS = 0.085
+local POP_SECONDS = 0.085 / 1.5
 local SIDES = 48
 local RINGS = 16
 local DROPLETS = 96

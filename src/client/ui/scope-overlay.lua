@@ -1,6 +1,6 @@
 --[[
 	Scope UI overlay system
-	Displays scope reticle, distance, wind, ballistic info
+	Displays scoped distance, wind, and ballistic info
 ]]
 
 local ScopeUI = {}
@@ -8,7 +8,6 @@ local ScopeUI = {}
 -- UI elements
 ScopeUI.Elements = {
 	ScopeOverlay = nil,
-	ScopeReticle = nil,
 	DistanceReadout = nil,
 	WindGauge = nil,
 	LeadIndicator = nil,
@@ -30,55 +29,6 @@ local function CreateScopeOverlay()
 	screenGui.Name = "ScopeOverlay"
 	screenGui.ResetOnSpawn = false
 	screenGui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
-	
-	-- Scope reticle (circular)
-	local scopeFrame = Instance.new("Frame")
-	scopeFrame.Name = "ScopeReticle"
-	scopeFrame.Size = UDim2.new(0, 200, 0, 200)
-	scopeFrame.Position = UDim2.new(0.5, -100, 0.5, -100)
-	scopeFrame.BackgroundTransparency = 1
-	scopeFrame.Parent = screenGui
-	
-	-- Outer circle
-	local outerCircle = Instance.new("Frame")
-	outerCircle.Name = "OuterCircle"
-	outerCircle.Size = UDim2.new(1, 0, 1, 0)
-	outerCircle.BackgroundTransparency = 1
-	outerCircle.BorderColor3 = Color3.fromRGB(0, 255, 100)
-	outerCircle.BorderSizePixel = 2
-	outerCircle.Parent = scopeFrame
-	
-	-- Center dot
-	local centerDot = Instance.new("TextLabel")
-	centerDot.Name = "CenterDot"
-	centerDot.Size = UDim2.new(0, 10, 0, 10)
-	centerDot.Position = UDim2.new(0.5, -5, 0.5, -5)
-	centerDot.BackgroundColor3 = Color3.fromRGB(0, 255, 100)
-	centerDot.BackgroundTransparency = 0
-	centerDot.BorderSizePixel = 0
-	centerDot.Text = ""
-	centerDot.Parent = scopeFrame
-	
-	-- Reticle lines (crosshair)
-	local lineColor = Color3.fromRGB(0, 255, 100)
-	
-	-- Vertical line
-	local vLine = Instance.new("Frame")
-	vLine.Name = "VLine"
-	vLine.Size = UDim2.new(0, 2, 0, 50)
-	vLine.Position = UDim2.new(0.5, -1, 0.5, -25)
-	vLine.BackgroundColor3 = lineColor
-	vLine.BorderSizePixel = 0
-	vLine.Parent = scopeFrame
-	
-	-- Horizontal line
-	local hLine = Instance.new("Frame")
-	hLine.Name = "HLine"
-	hLine.Size = UDim2.new(0, 50, 0, 2)
-	hLine.Position = UDim2.new(0.5, -25, 0.5, -1)
-	hLine.BackgroundColor3 = lineColor
-	hLine.BorderSizePixel = 0
-	hLine.Parent = scopeFrame
 	
 	-- Distance readout (top)
 	local distanceReadout = Instance.new("TextLabel")
@@ -137,7 +87,6 @@ local function CreateScopeOverlay()
 	ballistics.Parent = screenGui
 	
 	ScopeUI.Elements.ScopeOverlay = screenGui
-	ScopeUI.Elements.ScopeReticle = scopeFrame
 	ScopeUI.Elements.DistanceReadout = distanceReadout
 	ScopeUI.Elements.WindGauge = windGauge
 	ScopeUI.Elements.BallisticInfo = ballistics

@@ -20,6 +20,12 @@ Gum shots currently flatten on surfaces. The impact bubble replaces that visual 
 **And** the bubble has Roblox `Transparency` set to `0.5` while visible  
 **And** the bubble replaces the flattened splat without changing the shot's stop or stick rules.
 
+### The dome stops a shot even at close range
+
+**Given** `BubbleDome` is queryable but does not block players\
+**When** a gum shot crosses its shell, including in the gap between the camera and the shot's spawn point\
+**Then** the shot stops and creates an impact bubble at the dome contact.
+
 ### A confirmed player hit awards points to the player who was hit
 
 **Given** the existing surface collision rules accept a gum shot's contact with another player's current character  
@@ -47,7 +53,7 @@ Gum shots currently flatten on surfaces. The impact bubble replaces that visual 
 **Then** the bubble stops counting for further pops immediately\
 **And** a hole opens at the shot's first intersection with the bubble, or at its top when the bubble expires\
 **And** the opening widens across the pink shell and sheds small pink droplets from its moving rim\
-**And** the shell and droplets disappear within 0.28 seconds after the client animation starts\
+**And** the shell and droplets disappear on the first rendered frame after roughly 0.057 seconds\
 **And** another shot passing through the fading bubble does not restart the animation.
 
 ### A single shot cannot produce duplicate bubbles

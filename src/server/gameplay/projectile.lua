@@ -126,7 +126,7 @@ end
 -- SURFACE STICKING
 -- ============================================================================
 
-function Projectile:StickToSurface(projectileData, hitResult)
+function Projectile:StickToSurface(projectileData, hitResult, isDome)
 	if projectileData.Stuck then return end
 	projectileData.Stuck = true
 	projectileData.IsActive = false
@@ -135,7 +135,7 @@ function Projectile:StickToSurface(projectileData, hitResult)
 	local hitPosition = hitResult.Position
 	local hitNormal = hitResult.Normal
 	
-	if hitPart and hitPart.CanCollide then
+	if hitPart and (hitPart.CanCollide or isDome) then
 		-- Stop movement
 		projectileData.Velocity = Vector3.new(0, 0, 0)
 		

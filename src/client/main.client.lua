@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("constants"))
 local Config = require(Shared:WaitForChild("config"))
+local BubbleTool = require(Shared:WaitForChild("bubble-tool"))
 
 -- Load client modules
 local InputController = require(script.Parent:WaitForChild("input"):WaitForChild("controller"))
@@ -31,7 +32,6 @@ local LevelCompleteEvent = RemoteEvents:WaitForChild("LevelComplete")
 local ClientState = {
 	IsInitialized = false,
 	CurrentLevel = 1,
-	PlayerCharacter = nil,
 	IsScoped = false,
 	CurrentAmmo = 50,
 	CurrentScore = 0,
@@ -91,36 +91,22 @@ end
 
 local function OnFireInput(isPressed)
 	if not isPressed then return end
-	if not ClientState.PlayerCharacter then
-		warn("[Client] Cannot fire: no character")
+	local character = Players.LocalPlayer.Character
+	local tool = BubbleTool.FindEquipped(character)
+	if not tool then
+		warn("[Client] Cannot fire: equip the handgun or sniper rifle")
 		return
 	end
-	
-	-- Get camera direction
-	local camera = workspace.CurrentCamera
-	if not camera then
-		warn("[Client] Cannot fire: no camera")
-		return
-	end
-	
-	-- First person: fire along the crosshair. Third person: fire where the character faces.
-	local origin = camera.CFrame.Position
-	local direction = camera.CFrame.LookVector
-	if not SniperCamera.State.IsSniperMode then
-		local hrp = ClientState.PlayerCharacter:FindFirstChild("HumanoidRootPart")
-		local head = ClientState.PlayerCharacter:FindFirstChild("Head")
-		if hrp then
-			direction = hrp.CFrame.LookVector
-			origin = (head or hrp).Position
+	local aimDirection
+	if SniperCamera.State.IsSniperMode then
+		local camera = workspace.CurrentCamera
+		if not camera then
+			warn("[Client] Cannot aim: no camera")
+			return
 		end
+		aimDirection = camera.CFrame.LookVector
 	end
-	print("[Client] Firing! Direction:", tostring(direction))
-	
-	-- Send fire event to server
-	FireEvent:FireServer(ClientState.PlayerCharacter, {
-		Position = origin,
-		Direction = direction,
-	})
+	FireEvent:FireServer(character, { Tool = tool, Direction = aimDirection })
 	
 	-- Play client-side effects immediately (for responsiveness)
 	Effects:ScreenShake(0.15, 0.15)
@@ -134,7 +120,6 @@ end
 
 local function OnCharacterAdded(character)
 	print("[Client] Character added/respawned:", character.Name)
-	ClientState.PlayerCharacter = character
 	
 	-- Re-initialize camera for new character
 	SniperCamera:Initialize(character)

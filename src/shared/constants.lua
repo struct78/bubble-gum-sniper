@@ -121,10 +121,6 @@ Constants.UI = {
 	-- HUD elements
 	HUDUpdateRate = 0.016, -- ~60 FPS
 	
-	-- Scope overlay
-	ReticleSize = 50, -- Pixels
-	ReticleColor = Color3.fromRGB(0, 255, 100), -- Neon green
-	
 	-- Distance readout
 	DistanceFormat = "Distance: %.0f studs",
 	

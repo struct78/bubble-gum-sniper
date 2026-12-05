@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("constants"))
+local HandgunView = require(script.Parent:WaitForChild("handgun-view"))
 
 local SniperCamera = {}
 
@@ -253,12 +254,20 @@ function SniperCamera:Initialize(character)
 		warn("[Camera] Initialize called with nil character")
 		return
 	end
+	if self.Character == character then return end
+
+	HandgunView:Clear()
+	if self.RenderConnection then
+		self.RenderConnection:Disconnect()
+		self.RenderConnection = nil
+	end
 	
 	self.Character = character
 	
 	-- Ensure required parts exist
 	local humanoidRootPart = character:WaitForChild("HumanoidRootPart")
 	local head = character:WaitForChild("Head")
+	if self.Character ~= character then return end
 	print("[Camera] Found HumanoidRootPart:", humanoidRootPart and true or false, "Head:", head and true or false)
 	
 	-- Set camera to scriptable (must use current camera dynamically)
@@ -271,22 +280,15 @@ function SniperCamera:Initialize(character)
 	end
 	
 	-- Ensure camera type stays scriptable if camera changes
-	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
-		local newCamera = GetCamera()
-		if newCamera then
-			newCamera.CameraType = Enum.CameraType.Scriptable
-			print("[Camera] Re-applied Scriptable to new CurrentCamera")
-		end
-	end)
-	
-	-- Initialize mouse-look
-	InitializeMouseLook()
-	
-	-- Unbind any previous camera update
-	if self.RenderConnection then
-		pcall(function()
-			RunService:UnbindFromRenderStep("BubbleGumSniperCamera")
+	if not self.CameraChangedConnection then
+		self.CameraChangedConnection = workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+			local newCamera = GetCamera()
+			if newCamera then
+				newCamera.CameraType = Enum.CameraType.Scriptable
+				print("[Camera] Re-applied Scriptable to new CurrentCamera")
+			end
 		end)
+		InitializeMouseLook()
 	end
 	
 	-- Update camera every frame using RenderStepped
@@ -304,6 +306,7 @@ function SniperCamera:Initialize(character)
 		else
 			UpdateThirdPersonCamera()
 		end
+		HandgunView:Update(self.Character, GetCamera(), self.State.IsSniperMode)
 		
 		-- Debug telemetry every ~1 second
 		frameCounter = frameCounter + 1
@@ -317,10 +320,9 @@ function SniperCamera:Initialize(character)
 		end
 	end)
 	
-	print("[Camera] Camera system ready - Third person active")
+	print("[Camera] Camera system ready")
 	
-	-- Start in third person
-	self:SetZoom(1.0)
+	self:SetZoom(self.State.ZoomLevels[self.State.CurrentZoomIndex])
 end
 
 return SniperCamera

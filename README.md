@@ -34,6 +34,14 @@ Export Studio models as `.rbxm` or `.rbxmx` files into [assets/](./assets/) and 
 
 Scenery stays in Workspace across levels. Include solid ground beneath each player spawn defined in [level-data.lua](./src/server/levels/level-data.lua); the game no longer generates spawn platforms.
 
+### Bubble weapons
+
+Keep the `Handgun` and `Sniper Rifle` tools in `StarterPack` in Studio, each with a `BasePart` named `Handle`. Weld the model's other parts to the handle. The game equips the handgun on spawn; use the hotbar to switch to the rifle. The models are not in the Rojo project, so save them in the Studio place.
+
+- For precise bubble placement, add a `Muzzle` attachment at the barrel opening and point its local **-Z** out of the barrel. The game also recognizes `MuzzleAttachment`, `TipAttachment`, `FirePoint`, `GunMuzzle`, and `GunFirePoint`. Without a marker, the game estimates the muzzle from the front of the `Barrel` part or `Handle`.
+- In first person, the tool's model replaces the HUD crosshair. Add a `Sight` attachment at the rear sight or scope eyepiece, with local **-Z** aimed through the sights, to center them precisely. Without it, the view aligns to the muzzle.
+- Leave the imported `GunServer` inactive, and disable any imported firing or crosshair scripts on these tools. The project's bubble firing code handles click and **F**.
+
 ### Project Structure
 
 ```

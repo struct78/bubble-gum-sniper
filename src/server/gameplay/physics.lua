@@ -5,6 +5,24 @@
 
 local PhysicsEngine = {}
 
+local function FindDome()
+	local assets = workspace:FindFirstChild("Assets")
+	local dome = workspace:FindFirstChild("BubbleDome")
+		or (assets and assets:FindFirstChild("BubbleDome", true))
+	if dome and dome:IsA("UnionOperation") then return dome end
+end
+
+local function CastDome(dome, origin, displacement)
+	if not dome or displacement.Magnitude == 0 then return nil end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { dome }
+	local hit = workspace:Raycast(origin, displacement, params)
+	if hit then return hit end
+	-- The outside face can still be detectable when the union misses from inside.
+	return workspace:Raycast(origin + displacement, displacement * -1, params)
+end
+
 -- ============================================================================
 -- PROJECTILE SIMULATION
 -- ============================================================================
@@ -32,12 +50,33 @@ function PhysicsEngine:SimulateProjectile(projectile, deltaTime, wind, gravity)
 	end
 	local nextPosition = projectile.Position + step
 	local traversed = { Origin = projectile.Position, Displacement = step, Time = time() }
+	local dome = FindDome()
+	local launchOrigin = projectile.LaunchOrigin
+	projectile.LaunchOrigin = nil
+	local raycastResult
+	if launchOrigin then
+		raycastResult = CastDome(dome, launchOrigin, projectile.Position - launchOrigin)
+		if raycastResult then traversed.Origin = launchOrigin end
+	end
 	local raycastParams = RaycastParams.new()
-	raycastParams.FilterDescendantsInstances = { projectile.Instance }
+	local excluded = {}
+	if projectile.Instance then table.insert(excluded, projectile.Instance) end
+	if projectile.ShooterCharacter then table.insert(excluded, projectile.ShooterCharacter) end
+	raycastParams.FilterDescendantsInstances = excluded
 	raycastParams.FilterType = Enum.RaycastFilterType.Blacklist
-	local raycastResult = workspace:Raycast(projectile.Position, step, raycastParams)
+	if not raycastResult then
+		raycastResult = workspace:Raycast(projectile.Position, step, raycastParams)
+		if raycastResult and raycastResult.Instance ~= dome and not raycastResult.Instance.CanCollide then
+			raycastResult = nil
+		end
+		if not raycastResult or raycastResult.Instance ~= dome then
+			local distance = raycastResult and (raycastResult.Position - projectile.Position).Magnitude
+			local domeStep = distance and step.Unit * distance or step
+			raycastResult = CastDome(dome, projectile.Position, domeStep) or raycastResult
+		end
+	end
 	
-	if raycastResult and raycastResult.Instance and raycastResult.Instance.CanCollide then
+	if raycastResult then
 		traversed.Surface = raycastResult
 		traversed.Displacement = raycastResult.Position - traversed.Origin
 		-- Stick to surface
@@ -47,7 +86,7 @@ function PhysicsEngine:SimulateProjectile(projectile, deltaTime, wind, gravity)
 		end
 		
 		local ProjectileModule = require(game:GetService("ServerScriptService").Server.gameplay.projectile)
-		ProjectileModule:StickToSurface(projectile, raycastResult)
+		ProjectileModule:StickToSurface(projectile, raycastResult, raycastResult.Instance == dome)
 		return projectile, traversed
 	end
 	

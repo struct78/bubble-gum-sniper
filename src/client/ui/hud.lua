@@ -1,13 +1,12 @@
 --[[
 	Scope UI overlay
-	Displays reticle, distance, wind indicator, and ammo counter
+	Displays distance, wind indicator, and ammo counter
 ]]
 
 local UserInterface = {}
 
 -- UI elements (created at runtime)
 UserInterface.Elements = {
-	Reticle = nil,
 	DistanceLabel = nil,
 	WindArrow = nil,
 	AmmoCounter = nil,
@@ -27,23 +26,6 @@ local function CreateHUD()
 	screenGui.Name = "SniperHUD"
 	screenGui.ResetOnSpawn = false
 	screenGui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
-	
-	-- Reticle (center screen)
-	local reticle = Instance.new("Frame")
-	reticle.Name = "Reticle"
-	reticle.Size = UDim2.new(0, 50, 0, 50)
-	reticle.Position = UDim2.new(0.5, -25, 0.5, -25)
-	reticle.BackgroundTransparency = 1
-	reticle.Parent = screenGui
-	
-	local reticleCross = Instance.new("TextLabel")
-	reticleCross.Name = "Cross"
-	reticleCross.Size = UDim2.new(1, 0, 1, 0)
-	reticleCross.BackgroundTransparency = 1
-	reticleCross.TextColor3 = Color3.fromRGB(0, 255, 100) -- Neon green
-	reticleCross.TextScaled = true
-	reticleCross.Text = "+"
-	reticleCross.Parent = reticle
 	
 	-- Distance label (top-left)
 	local distanceLabel = Instance.new("TextLabel")
@@ -102,7 +84,6 @@ local function CreateHUD()
 	scoreLabel.Text = "Score: 0"
 	scoreLabel.Parent = screenGui
 	
-	UserInterface.Elements.Reticle = reticle
 	UserInterface.Elements.DistanceLabel = distanceLabel
 	UserInterface.Elements.WindArrow = windArrow
 	UserInterface.Elements.AmmoCounter = ammoCounter
